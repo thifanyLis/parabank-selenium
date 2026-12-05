@@ -1,11 +1,11 @@
 # ParaBank - Serenity BDD + Screenplay
 
-Proyecto base para automatizar pruebas de interfaz sobre la banca en línea **ParaBank**:
+Proyecto de pruebas de interfaz sobre la banca en línea **ParaBank**:
 <https://parabank.parasoft.com/parabank>
 
 Las pruebas se escriben en **Cucumber (Gherkin)**, se implementan con el patrón **Screenplay** de **Serenity BDD** y se ejecutan en **Chrome** con Selenium WebDriver.
 
-El proyecto ya viene configurado y con un escenario de ejemplo funcionando. Tu trabajo es completar las funcionalidades marcadas con `TODO`.
+Incluye el escenario inicial y la solución de registro, apertura de cuentas, transferencia y pago de servicios de la práctica T2.
 
 ## Tecnologías
 
@@ -84,24 +84,81 @@ parabank-selenium
 - `DatosDePrueba.usuarioAleatorio()`: genera un usuario distinto en cada ejecución.
 - `ClavesMemoria`: nombres de las claves para `actor.remember(...)` y `actor.recall(...)`.
 
-## Lo que debes completar
+## Funcionalidades implementadas
 
 ### 1. Registro de clientes (`registro.feature`)
 
-- Escribir la Feature con el escenario de registro exitoso y el Scenario Outline de validaciones. Los textos esperados están en los comentarios del archivo.
-- Completar `PaginaRegistro`, el `@DataTableType` de `Cliente`, la Task de registro, las Questions y los steps.
-- El usuario debe generarse con `DatosDePrueba.usuarioAleatorio()` y mostrarse en la consola.
+- Registro exitoso y tres ejemplos de validación: nombre vacío, SSN vacío y contraseñas distintas.
+- La tabla vertical se convierte a `Cliente` mediante `@DataTableType` en `ParameterDefinitions`.
+- `RegistrarCliente` completa el formulario y recuerda el usuario generado con `DatosDePrueba.usuarioAleatorio()`. La consola muestra `Usuario generado para Ana: alumno...`.
+- Las Questions comprueban el título de bienvenida, el mensaje de éxito y los errores del formulario.
 
 ### 2. Apertura de cuentas y transferencias (`cuentas.feature`)
 
-- El Gherkin ya está escrito. Quita la etiqueta `@pendiente` e implementa los steps.
-- El Background registra un cliente nuevo: reutiliza la Task de la parte 1.
-- Guarda en la memoria del actor la cuenta principal, la nueva cuenta y su saldo antes de transferir.
+- El escenario original está implementado y habilitado, sin `@pendiente`.
+- El Background registra un cliente nuevo reutilizando `RegistrarCliente` y consulta su cuenta principal.
+- `AbrirCuenta` abre una cuenta SAVINGS y recuerda su número. `TransferirFondos` consulta y recuerda el saldo inicial antes de transferir.
+- Se comprueban ambos títulos de éxito, el monto, la cuenta de origen, la cuenta de destino y el saldo final: `saldo inicial + incremento`.
+- Los saldos usan `BigDecimal`; no se supone ningún saldo inicial fijo.
 
 ### 3. Pago de servicios (`pagos.feature`)
 
-- Escribir la Feature de Bill Pay con un Scenario Outline de pagos y un escenario de validación.
-- Los textos esperados están en los comentarios del archivo.
+- Scenario Outline con Luz del Sur (120.50) y Sedapal (45), y un caso de cuentas que no coinciden.
+- La tabla vertical se convierte al modelo `Beneficiario` con `@DataTableType`.
+- `PagarServicio` selecciona la cuenta principal recordada. Los campos se localizan por `name`, independiente de los IDs dinámicos.
+- Las Questions verifican el título, el mensaje completo con dos decimales y cuenta real, y el error de verificación.
+
+## Cómo leer la solución
+
+El flujo es: **Feature → StepDefinitions → Tasks → UserInterfaces**, y las verificaciones usan **Questions → Ensure**.
+
+Los steps expresan las acciones de negocio. Las Tasks interactúan con el navegador usando acciones Screenplay; los Target de `userinterfaces` contienen los localizadores. No hay llamadas directas de Selenium en los steps ni pausas con `Thread.sleep`.
+
+La memoria de cada actor utiliza las claves `USUARIO`, `CUENTA_PRINCIPAL`, `NUEVA_CUENTA` y `SALDO_INICIAL`. Cada escenario inicia una sesión nueva, registra su propio cliente y cierra el navegador al finalizar.
+
+### Ejecutar cada pregunta
+
+Desde IntelliJ, en Run Anything, o desde una terminal con Maven en el PATH:
+
+```bash
+mvn clean verify "-Dheadless.mode=true" "-Dcucumber.filter.tags=@registro"
+mvn clean verify "-Dheadless.mode=true" "-Dcucumber.filter.tags=@cuentas"
+mvn clean verify "-Dheadless.mode=true" "-Dcucumber.filter.tags=@pagos"
+```
+
+La suite completa contiene **9 casos**: 1 de inicio, 4 de registro, 1 de cuentas y 3 de pagos.
+
+```bash
+mvn clean verify "-Dheadless.mode=true"
+```
+
+Para observar Chrome, utiliza `"-Dheadless.mode=false"`. El reporte `target/site/serenity/index.html` permite revisar los pasos y sus capturas. `clean` reemplaza los resultados de la ejecución anterior.
+
+El `argLine` del `pom.xml` mantiene entre comillas la ruta de `logging.properties` para que Java pueda iniciar aunque la carpeta del proyecto tenga espacios.
+
+Si el reporte aparece como texto sin diseño, comprueba que existan `target/site/serenity/css` y `target/site/serenity/scripts`. El POM extrae los recursos oficiales de Serenity en `generate-test-resources`, ya que la búsqueda automática de recursos de Serenity 5.4.2 falla cuando la ruta del repositorio Maven contiene espacios. Para reparar un reporte existente sin repetir los tests:
+
+```bash
+mvn generate-test-resources serenity:aggregate
+```
+
+Después recarga el reporte con `Ctrl+F5`. La compilación usa `maven.compiler.release=21` para compilar contra Java 21 aunque Maven se ejecute con un JDK posterior. El plugin JAR omite archivos vacíos porque todo el código del proyecto está en `src/test`.
+
+La pregunta 4 corresponde a los ejercicios realizados y publicados durante clase; no se sustituye con estos escenarios.
+
+### Validación realizada
+
+Ejecución del 4 de diciembre de 2026 con JDK 21 y Chrome en modo headless:
+
+| Ejecución | Casos aprobados | Resultado |
+|-----------|-----------------|-----------|
+| `@inicio` | 1 | BUILD SUCCESS |
+| `@registro` | 4 | BUILD SUCCESS |
+| `@cuentas` | 1 | BUILD SUCCESS |
+| `@pagos` | 3 | BUILD SUCCESS |
+| Suite completa | 9, sin fallos, errores ni omitidos | BUILD SUCCESS |
+
+Estos resultados corresponden a esa ejecución contra el sitio compartido; cada nueva ejecución vuelve a consultar los datos disponibles.
 
 ## Tags
 

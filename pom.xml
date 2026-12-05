@@ -9,8 +9,7 @@
     <version>1.0-SNAPSHOT</version>
 
     <properties>
-        <maven.compiler.source>21</maven.compiler.source>
-        <maven.compiler.target>21</maven.compiler.target>
+        <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
         <serenity.version>5.4.2</serenity.version>
@@ -100,6 +99,45 @@
 
     <build>
         <plugins>
+            <!-- Copia explícita: Serenity no encuentra estos recursos si la ruta del
+                 repositorio Maven contiene espacios (p. ej. C:/Users/X99 PC/.m2). -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <version>3.11.0</version>
+                <executions>
+                    <execution>
+                        <id>recursos-del-reporte-serenity</id>
+                        <phase>generate-test-resources</phase>
+                        <goals><goal>unpack</goal></goals>
+                        <configuration>
+                            <artifactItems>
+                                <artifactItem>
+                                    <groupId>net.serenity-bdd</groupId>
+                                    <artifactId>serenity-report-resources</artifactId>
+                                    <version>${serenity.version}</version>
+                                    <includes>report-resources/**</includes>
+                                    <overWrite>true</overWrite>
+                                    <outputDirectory>${project.build.directory}/site/serenity</outputDirectory>
+                                    <fileMappers>
+                                        <org.codehaus.plexus.components.io.filemappers.RegExpFileMapper>
+                                            <pattern>^report-resources/(.+)$</pattern>
+                                            <replacement>$1</replacement>
+                                        </org.codehaus.plexus.components.io.filemappers.RegExpFileMapper>
+                                    </fileMappers>
+                                </artifactItem>
+                            </artifactItems>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- Este proyecto solo contiene pruebas, por lo que no necesita un JAR vacío. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>3.5.0</version>
+                <configuration><skipIfEmpty>true</skipIfEmpty></configuration>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
@@ -126,7 +164,7 @@
                         <include>**/CucumberTestSuite.java</include>
                     </includes>
                     <!-- Consola en UTF-8 y sin el aviso de CDP de Selenium -->
-                    <argLine>-Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 -Djava.util.logging.config.file=${project.basedir}/src/test/resources/logging.properties</argLine>
+                    <argLine>-Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 "-Djava.util.logging.config.file=${project.basedir}/src/test/resources/logging.properties"</argLine>
                 </configuration>
                 <executions>
                     <execution>
